@@ -1,0 +1,7 @@
+<resources>
+    <color name="ember">#C2410C</color>
+    <color name="window">#FAF8F5</color>
+    <style name="Theme.Krhono" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window</item>
+    </style>
+</resources>

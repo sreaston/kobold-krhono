@@ -1,5 +1,6 @@
 package dev.koboldkrhono.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -8,7 +9,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -20,42 +23,54 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import dev.koboldkrhono.ble.Connection
 import dev.koboldkrhono.core.energyJoules
+import dev.koboldkrhono.data.Leash
 import dev.koboldkrhono.data.Session
 import dev.koboldkrhono.data.Settings
+import dev.koboldkrhono.data.Shot
+import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LiveScreen(connection: Connection, session: Session?, settings: Settings, actions: Actions) {
     var choosingWeight by rememberSaveable { mutableStateOf(false) }
+    val warren = LocalWarren.current
+    // A new shot is bigger news than whatever was said before it.
+    LaunchedEffect(session?.id, session?.shots?.size) { warren.said = null }
 
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "prompt") { Prompt("krhono --live") }
-        item(key = "kobold") {
-            KoboldArt(koboldFor(connection, session), Modifier.fillMaxWidth().wrapContentWidth())
+        item(key = "prompt") { Prompt("krhono --live --leash=${warren.leash.name.lowercase()}") }
+        // Once shots are coming in, the crew holding up the reading takes over from this one.
+        if (session == null || connection !is Connection.Connected) {
+            item(key = "kobold") {
+                KoboldArt(koboldFor(connection, session), Modifier.fillMaxWidth().wrapContentWidth())
+            }
         }
         item(key = "connection") { ConnectionBar(connection, actions) }
         item(key = "reading") { Reading(session, settings) }
         item(key = "controls") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 val grams = session?.bbMassGrams ?: settings.bbMassGrams
-                TermButton("BB ${grams.fixed(2)} g", { choosingWeight = true }, Modifier.weight(1f))
-                TermButton("New session", actions.newSession, Modifier.weight(1f), enabled = session != null)
+                TermButton("BB ${grams.fixed(2)} g", { choosingWeight = true })
+                TermButton("New session", actions.newSession, enabled = session != null)
             }
         }
         if (session != null) analysis(session, settings, actions.toggleExcluded)
@@ -124,13 +139,52 @@ private fun Reading(session: Session?, settings: Settings) = Column(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+    if (last != null) Bearers(last, worried = session.smellsWrong(last))
     Text(
         if (last == null) "Yip! Fire a shot to start a session"
         else "Shot ${last.number}  ·  ${energyJoules(last.velocityMps, session.bbMassGrams).fixed(2)} J",
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    val remark = LocalWarren.current.said ?: session?.let { gossip(it, settings) }
+    if (remark != null) {
+        Text(
+            remark,
+            Modifier.padding(top = 12.dp),
+            color = MaterialTheme.colorScheme.tertiary,
+            textAlign = TextAlign.Center,
+            minLines = 2, // So the page stays still as the chatter changes length.
+        )
+    }
 }
+
+/** Three kobolds holding the reading up. They hop at each shot, but the reading itself keeps still. */
+@Composable
+private fun Bearers(shot: Shot, worried: Boolean) {
+    val hops = LocalWarren.current.leash != Leash.Short && motionAllowed()
+    var cheering by remember { mutableStateOf(false) }
+    var airborne by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(shot.number, shot.timeMillis) {
+        airborne = -1
+        cheering = System.currentTimeMillis() - shot.timeMillis in 0..CHEER_MS
+        if (!cheering) return@LaunchedEffect
+        if (hops) {
+            repeat(3) {
+                airborne = it
+                delay(90)
+            }
+            airborne = -1
+        }
+        delay(CHEER_MS)
+        cheering = false
+    }
+    val mood = if (worried) Kobold.BearerWorried else if (cheering) Kobold.BearerHappy else Kobold.Bearer
+    Row(Modifier.padding(top = 10.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        repeat(3) { KoboldArt(mood, Modifier.offset(y = if (it == airborne) (-8).dp else 0.dp)) }
+    }
+}
+
+private const val CHEER_MS = 1_500L
 
 private val COMMON_WEIGHTS = listOf(0.20, 0.23, 0.25, 0.28, 0.30, 0.32, 0.36, 0.40, 0.43, 0.45)
 

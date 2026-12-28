@@ -1,10 +1,9 @@
 package dev.koboldkrhono.ui
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import dev.koboldkrhono.ble.Connection
 import dev.koboldkrhono.data.Session
 
@@ -88,6 +87,50 @@ enum class Kobold(art: String) {
           /(===)\______||
            d   b\_/>   ||
         """,
+    ),
+    Grub(
+        """
+         \\_____//
+        <(  - -  )>
+          \  "  /
+           \vvv/
+          /(===)\
+           d   b\_/>
+        """,
+    ),
+    GrubHungry(
+        """
+         \\_____//
+        <(  O O  )>
+          \  "  /
+           \~~~/
+          /(===)\
+           d   b\_/>
+        """,
+    ),
+    Bearer(
+        """
+         \\_//
+        \(o o)/
+         \(=)/
+          d b
+        """,
+    ),
+    BearerHappy(
+        """
+         \\_//
+        \(^ ^)/
+         \(=)/
+          d b
+        """,
+    ),
+    BearerWorried(
+        """
+         \\_//
+        \(O O)/
+         \(=)/
+          d b
+        """,
     );
 
     val art: String = art.trimIndent().trim('\n').lines().let { lines ->
@@ -109,10 +152,26 @@ fun koboldFor(connection: Connection, session: Session?): Kobold = when (connect
 
 /** Screen readers skip the art: whatever matters is always in the words beside it. */
 @Composable
-fun KoboldArt(kobold: Kobold, modifier: Modifier = Modifier) = Text(
-    kobold.art,
-    modifier.clearAndSetSemantics {},
-    style = MaterialTheme.typography.bodyMedium.art,
-    color = MaterialTheme.colorScheme.tertiary,
-    softWrap = false,
-)
+fun KoboldArt(kobold: Kobold, modifier: Modifier = Modifier, size: Dp = 20.dp) = Art(kobold.art, modifier, size)
+
+/** One BB for each of [count], heaped up. Stops growing at [MAX_HEAP], the most that fits. */
+fun heap(count: Int): String {
+    var left = count.coerceAtMost(MAX_HEAP)
+    var width = 0
+    while (width * (width + 1) / 2 < left) width++
+    val base = width * 2 - 1
+    return buildList {
+        while (left > 0) {
+            val row = List(minOf(width, left)) { "o" }.joinToString(" ")
+            add(0, row.padStart((base + row.length) / 2).padEnd(base))
+            left -= width--
+        }
+    }.joinToString("\n")
+}
+
+const val MAX_HEAP = 78
+
+/** A saved session: more coins on top for more shots. */
+fun chest(shots: Int): String =
+    ("  " + "o".repeat(((shots + 6) / 7).coerceAtMost(6))).padEnd(9) +
+        "\n  ______ \n /_____/|\n |  o  ||\n |_____|/"

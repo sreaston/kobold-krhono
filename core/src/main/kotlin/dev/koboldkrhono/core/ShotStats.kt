@@ -1,5 +1,6 @@
 package dev.koboldkrhono.core
 
+import kotlin.math.abs
 import kotlin.math.sqrt
 
 fun energyJoules(velocityMps: Double, bbMassGrams: Double): Double =
@@ -37,4 +38,14 @@ data class ShotStats(
             )
         }
     }
+}
+
+/**
+ * Whether a shot is so far from the [others] that it was probably misread: over four standard
+ * deviations and at least 3 m/s out. Only ever a hint, as nothing is left out without being asked.
+ */
+fun looksWrong(velocityMps: Double, others: List<Double>): Boolean {
+    if (others.size < 4) return false
+    val stats = ShotStats.of(others, 1.0) ?: return false
+    return abs(velocityMps - stats.mean) > maxOf(4 * (stats.sampleSd ?: 0.0), 3.0)
 }

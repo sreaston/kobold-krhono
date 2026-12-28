@@ -1,5 +1,6 @@
 package dev.koboldkrhono.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -70,12 +71,14 @@ fun KrhonoApp(connection: Connection, history: History, settings: Settings, acti
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().scanLines().padding(padding)) {
-            when (tab) {
-                Tab.Live -> LiveScreen(connection, history.current, settings, actions)
-                Tab.Sessions ->
-                    if (opened == null) SessionsScreen(history.sessions, settings) { openSession = it.id }
-                    else SessionScreen(opened, settings, actions) { openSession = null }
-                Tab.Settings -> SettingsScreen(settings, actions.setSettings)
+            CompositionLocalProvider(LocalWarren provides rememberWarren(settings.leash)) {
+                when (tab) {
+                    Tab.Live -> LiveScreen(connection, history.current, settings, actions)
+                    Tab.Sessions ->
+                        if (opened == null) SessionsScreen(history.sessions, settings) { openSession = it.id }
+                        else SessionScreen(opened, settings, actions) { openSession = null }
+                    Tab.Settings -> SettingsScreen(settings, actions.setSettings)
+                }
             }
         }
     }

@@ -18,6 +18,22 @@ data class Air(val temperatureC: Double = 15.0, val altitudeM: Double = 0.0) {
 
 data class FlightPoint(val timeS: Double, val velocityMps: Double)
 
+/** Arrival times at points [stepM] apart along a flight. */
+class Track internal constructor(private val times: DoubleArray, private val stepM: Double) {
+    fun distanceAt(timeS: Double): Double {
+        if (timeS <= 0) return 0.0
+        val next = times.indexOfFirst { it >= timeS }
+        if (next < 0) return times.lastIndex * stepM
+        return (next - 1 + (timeS - times[next - 1]) / (times[next] - times[next - 1])) * stepM
+    }
+
+    fun timeAt(distanceM: Double): Double {
+        val at = (distanceM / stepM).coerceIn(0.0, times.lastIndex.toDouble())
+        val i = at.toInt().coerceAtMost(times.lastIndex - 1)
+        return times[i] + (times[i + 1] - times[i]) * (at - i)
+    }
+}
+
 /**
  * Time of flight for a smooth 6 mm BB, slowed by drag along a flat path.
  *
@@ -36,7 +52,20 @@ class Ballistics(
     fun at(distanceM: Double, muzzleVelocityMps: Double): FlightPoint {
         require(muzzleVelocityMps > 0) { "Velocity must be positive" }
         if (distanceM <= 0) return FlightPoint(0.0, muzzleVelocityMps)
+        var end = FlightPoint(0.0, muzzleVelocityMps)
+        march(distanceM, muzzleVelocityMps) { t, v -> end = FlightPoint(t, v) }
+        return end
+    }
 
+    /** The whole flight out to [distanceM], for showing where the BB is at any moment. */
+    fun track(distanceM: Double, muzzleVelocityMps: Double): Track {
+        require(muzzleVelocityMps > 0 && distanceM > 0) { "Velocity and distance must be positive" }
+        val times = mutableListOf(0.0)
+        march(distanceM, muzzleVelocityMps) { t, _ -> times += t }
+        return Track(times.toDoubleArray(), distanceM / (times.size - 1))
+    }
+
+    private inline fun march(distanceM: Double, muzzleVelocityMps: Double, step: (Double, Double) -> Unit) {
         // March through distance. Over one step drag is taken as constant, for which the
         // exact solution is v = v0 * exp(-k * dx).
         val steps = (distanceM / STEP_M).toInt().coerceAtLeast(1)
@@ -48,8 +77,8 @@ class Ballistics(
             val next = v * exp(-decayPerMetre(middle) * dx)
             t += dx / middle
             v = next
+            step(t, v)
         }
-        return FlightPoint(t, v)
     }
 
     private fun decayPerMetre(v: Double): Double {

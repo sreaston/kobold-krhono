@@ -54,6 +54,25 @@ class MathsTest {
         assertTrue(heavy.timeS < light.timeS && heavy.velocityMps > light.velocityMps)
     }
 
+    @Test fun `track agrees with the plain answer both ways`() {
+        val b = Ballistics(0.25)
+        val track = b.track(66.0, 100.0)
+        for (x in listOf(0.0, 15.24, 30.48, 60.96)) {
+            val t = b.at(x, 100.0).timeS
+            assertEquals(t, track.timeAt(x), 1e-3)
+            assertEquals(x, track.distanceAt(t), 0.05)
+        }
+        assertEquals(66.0, track.distanceAt(99.0), 1e-9)
+    }
+
+    @Test fun `only wild shots look wrong`() {
+        val usual = listOf(100.0, 101.0, 99.5, 100.4, 100.2)
+        assertTrue(looksWrong(72.0, usual))
+        assertFalse(looksWrong(102.0, usual))
+        assertFalse(looksWrong(72.0, usual.take(3)))
+        assertFalse(looksWrong(102.9, List(5) { 100.0 }))
+    }
+
     @Test fun `csv escapes names and marks exclusions`() {
         val csv = shotsToCsv("=M4, \"new\"", 0.25, listOf(CsvShot(0, 100.0, 0, true)))
         assertEquals(

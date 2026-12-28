@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.koboldkrhono.data.Leash
 import dev.koboldkrhono.data.Settings
 
 @Composable
@@ -28,6 +29,18 @@ fun SettingsScreen(settings: Settings, save: (Settings) -> Unit) = Column(
 ) {
     Prompt("nano tinkers.cfg")
     KoboldArt(Kobold.Tinker, Modifier.align(Alignment.CenterHorizontally))
+    Panel("leash") {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Leash.entries.forEach { TermChoice(it.name, settings.leash == it, { save(settings.copy(leash = it)) }) }
+        }
+        Note(
+            when (settings.leash) {
+                Leash.Short -> "The kobolds stay put."
+                Leash.Long -> "The kobolds wander about, and play each shot down the alley."
+                Leash.None -> "They also steal letters from titles. Tap the thief to get one back. They never touch a reading."
+            },
+        )
+    }
     Panel("screen") {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TermChoice("Cave", !settings.daylight, { save(settings.copy(daylight = false)) })

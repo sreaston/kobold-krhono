@@ -27,6 +27,14 @@ import dev.koboldkrhono.data.Settings
 import dev.koboldkrhono.data.Shot
 import dev.koboldkrhono.ui.Actions
 import androidx.compose.foundation.layout.Column
+import dev.koboldkrhono.data.Leash
+import dev.koboldkrhono.ui.MAX_HEAP
+import dev.koboldkrhono.ui.Warren
+import dev.koboldkrhono.ui.chest
+import dev.koboldkrhono.ui.gossip
+import dev.koboldkrhono.ui.heap
+import dev.koboldkrhono.ui.walkerArt
+import kotlin.random.Random
 import dev.koboldkrhono.ui.Kobold
 import dev.koboldkrhono.ui.KoboldArt
 import dev.koboldkrhono.ui.Note
@@ -67,7 +75,7 @@ class AppTest {
 
     /** Pictures land in app/build/screens for looking over by eye. */
     private fun picture(name: String) {
-        compose.waitForIdle()
+        if (compose.mainClock.autoAdvance) compose.waitForIdle()
         val view = (compose.onRoot().fetchSemanticsNode().root as ViewRootForTest).view
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
@@ -75,17 +83,17 @@ class AppTest {
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi")
+    @Test @Config(qualifiers = "w411dp-h1900dp-xhdpi")
     fun `live screen shows deviation and time to target`() {
         show()
         // Sample SD of the 11 counted shots is 2.446 fps. The population figure would read 2.3.
         compose.onNodeWithText("2.4").assertIsDisplayed()
         compose.onNodeWithText("11 of 12").assertIsDisplayed()
-        compose.onNodeWithText("[ time to target ]").assertIsDisplayed()
+        compose.onNodeWithContentDescription("time to target").assertIsDisplayed()
         picture("live")
     }
 
-    @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi")
+    @Test @Config(qualifiers = "w411dp-h1900dp-xhdpi")
     fun `daylight theme`() {
         show(settings = Settings(daylight = true))
         picture("live-daylight")
@@ -117,7 +125,7 @@ class AppTest {
         picture("sessions")
         compose.onNodeWithText("Indoor range").performClick()
         compose.onNodeWithContentDescription("Export").assertIsDisplayed()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Include"))
+        compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Include shot 10 again"))
         picture("session")
     }
 
@@ -145,7 +153,7 @@ class AppTest {
         assertTrue(koboldFor(connected, shots(1)) != koboldFor(connected, shots(2)))
     }
 
-    @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi")
+    @Test @Config(qualifiers = "w411dp-h1900dp-xhdpi")
     fun `every kobold lines up`() {
         compose.setContent {
             KrhonoTheme { Surface { Column { Kobold.entries.forEach { Note(it.name); KoboldArt(it) } } } }
@@ -155,6 +163,62 @@ class AppTest {
             assertEquals("$k is ragged", 1, k.art.lines().map { it.length }.distinct().size)
             assertTrue("$k is not ASCII", k.art.all { it == '\n' || it in ' '..'~' })
         }
+    }
+
+    @Test fun `thieves take letters only off the leash and give them back`() {
+        val titles = listOf("time to target", "the hoard", "leash")
+        fun warren(leash: Leash) = Warren(leash, Random(1)).apply { titles.forEach(::enter) }
+        for (leash in listOf(Leash.Short, Leash.Long)) {
+            val calm = warren(leash).apply { repeat(9) { steal() } }
+            assertEquals(titles, titles.map(calm::shown))
+        }
+        val wild = warren(Leash.None).apply { repeat(9) { steal() } }
+        val robbed = titles.filter { wild.loot(it) != null }
+        assertEquals(Warren.MAX_THEFTS, robbed.size)
+        robbed.forEach {
+            assertEquals(it.length, wild.shown(it).length)
+            wild.caught(it)
+            assertEquals(it, wild.shown(it))
+        }
+    }
+
+    @Test fun `gossip tells the truth`() {
+        fun after(vararg v: Double) =
+            gossip(session.copy(shots = v.mapIndexed { i, x -> Shot(i + 1, 0, x) }), Settings(imperial = false))
+        assertTrue("First" in after(100.0))
+        assertTrue("fastest" in after(100.0, 101.0))
+        assertTrue("slowest" in after(100.0, 99.0))
+        assertTrue("0.5 m/s over" in after(100.0, 102.0, 101.5))
+        assertTrue("Right on average" in after(100.0, 102.0, 101.0))
+        assertTrue("smells wrong" in after(100.0, 101.0, 100.5, 100.2, 72.0))
+    }
+
+    @Test fun `heaps and chests hold together`() {
+        for (n in listOf(0, 1, 2, 9, 78, 5000)) {
+            assertEquals(minOf(n, MAX_HEAP), heap(n).count { it == 'o' })
+            assertEquals(1, heap(n).lines().map { it.length }.distinct().size)
+            assertEquals(1, chest(n).lines().map { it.length }.distinct().size)
+        }
+        for (right in listOf(true, false)) for (loot in listOf(null, 'x')) {
+            assertEquals(listOf(8), walkerArt(right, true, loot).lines().map { it.length }.distinct())
+        }
+    }
+
+    @Test @Config(qualifiers = "w411dp-h1900dp-xhdpi")
+    fun `a fresh shot flies down the alley`() {
+        compose.mainClock.autoAdvance = false
+        val now = System.currentTimeMillis()
+        val flying = session.copy(shots = session.shots + Shot(13, now - 600, 100.0))
+        show(history = History(listOf(flying), flying.id), settings = Settings(leash = Leash.None))
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        picture("live-flying")
+    }
+
+    @Test @Config(qualifiers = "w360dp-h2400dp-xhdpi", fontScale = 1.5f)
+    fun `many distances and large text still fit`() {
+        show(settings = Settings(distancesFt = listOf(25, 50, 75, 100, 125, 150, 200)))
+        compose.onNodeWithText("200 ft").assertIsDisplayed()
+        picture("live-large-text")
     }
 
     @Test fun `an empty hoard says so`() {

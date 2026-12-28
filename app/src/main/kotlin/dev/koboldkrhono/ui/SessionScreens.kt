@@ -42,22 +42,21 @@ fun SessionsScreen(sessions: List<Session>, settings: Settings, open: (Session) 
     LazyColumn(Modifier.fillMaxSize()) {
         item { Box(Modifier.padding(start = 16.dp, top = 16.dp)) { Prompt("ls hoard/") } }
         items(sessions, key = { it.id }) { session ->
-            Column(
+            Row(
                 Modifier.fillMaxWidth().clickable { open(session) }.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.Bottom,
             ) {
-                Text(session.name, style = MaterialTheme.typography.titleMedium)
-                val stats = session.stats
-                Note(
-                    buildList {
-                        add("${session.shots.size} shots")
-                        add("${session.bbMassGrams.fixed(2)} g")
-                        if (stats != null) {
-                            add("avg ${settings.velocity(stats.mean).fixed(1)} ${settings.velocityUnit}")
-                            stats.sampleSd?.let { add("SD ${settings.velocity(it).fixed(1)}") }
-                        }
-                    }.joinToString("  ·  "),
-                )
+                Art(chest(session.shots.size))
+                Column {
+                    Text(session.name, style = MaterialTheme.typography.titleMedium)
+                    Note("${session.shots.size} shots  ·  ${session.bbMassGrams.fixed(2)} g")
+                    session.stats?.let { stats ->
+                        val average = "avg ${settings.velocity(stats.mean).fixed(1)} ${settings.velocityUnit}"
+                        val sd = stats.sampleSd?.let { "  ·  SD ${settings.velocity(it).fixed(1)}" }.orEmpty()
+                        Note(average + sd)
+                    }
+                }
             }
             Dashes(Modifier.padding(horizontal = 16.dp))
         }

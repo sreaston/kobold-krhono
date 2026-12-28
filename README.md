@@ -19,7 +19,8 @@ Built, as far as anyone can tell, by kobolds, on a terminal, in a cave:
 - Live velocity and energy for each shot
 - Sample SD (n − 1), average, extreme spread, low, high and energy for the session
 - Estimated time to target and arrival speed at distances you choose
-- Exclude misreads without deleting them
+- A firing alley that plays each shot at its true speed
+- Exclude misreads without deleting them, by feeding them to Grub
 - Saved sessions, with CSV export
 
 ## Using it
@@ -30,6 +31,9 @@ one connection at a time. Tap **Connect** and choose your unit; it is remembered
 Set the BB weight in this app. It is not read from the chronograph or written to it.
 
 Keep the app open while shooting: shots fired while it is closed are not picked up.
+
+The kobolds have a **leash** in Settings. Short keeps them still, Long lets them wander, and None lets
+them steal letters from titles. They never touch a reading. Turning off animations in Android stills them.
 
 ## How time to target is worked out
 

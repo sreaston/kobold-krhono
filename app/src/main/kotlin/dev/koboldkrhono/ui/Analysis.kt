@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.DrawStyle
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
@@ -43,24 +45,46 @@ import kotlin.math.roundToInt
 
 fun Double.fixed(decimals: Int): String = String.format("%.${decimals}f", this)
 
-/** Statistics, chart, time to target and shot list: shared by the live and saved views. */
+/** Statistics, firing alley, chart, hoard and shot list: shared by the live and saved views. */
 fun LazyListScope.analysis(session: Session, settings: Settings, toggleExcluded: (Session, Shot) -> Unit) {
     session.stats?.let { stats ->
         item(key = "stats") { StatsCard(session, settings) }
-        if (stats.count >= 2) item(key = "chart") { ShotChart(session, settings) }
         item(key = "ttt") { TimeToTargetCard(session, settings) }
+        if (stats.count >= 2) item(key = "chart") { ShotChart(session, settings) }
     }
+    item(key = "hoard") { HoardCard(session) }
     item(key = "shots-title") {
-        Text(
-            "[ shots ]",
-            Modifier.padding(start = 16.dp, top = 8.dp),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-        )
+        Column(Modifier.padding(start = 16.dp, top = 8.dp)) {
+            Text(
+                "[ shots ]",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Note("Feed a misread to Grub to leave it out of the numbers.")
+        }
     }
     items(session.shots.asReversed(), key = { it.number }) { shot ->
-        ShotRow(shot, session.bbMassGrams, settings) { toggleExcluded(session, shot) }
+        val warren = LocalWarren.current
+        ShotRow(shot, session.bbMassGrams, settings) {
+            warren.said =
+                if (shot.excluded) "Grub: \"Bleh. Here is shot ${shot.number}. A bit wet.\""
+                else "Grub: \"Crunch. Shot ${shot.number} tasted ${if (session.smellsWrong(shot)) "wrong" else "fine"}.\""
+            toggleExcluded(session, shot)
+        }
     }
+}
+
+@Composable
+private fun HoardCard(session: Session) = Panel("the hoard") {
+    val counted = session.counted.size
+    val hungry = session.shots.lastOrNull()?.let(session::smellsWrong) == true
+    Row(verticalAlignment = Alignment.Bottom) {
+        KoboldArt(if (hungry) Kobold.GrubHungry else Kobold.Grub, size = 18.dp)
+        Art(
+            heap(counted), Modifier.weight(1f).wrapContentWidth(), 20.dp, MaterialTheme.colorScheme.onSurface,
+        )
+    }
+    Note("$counted counted, ${session.shots.size - counted} eaten")
 }
 
 @Composable
@@ -120,22 +144,27 @@ private fun ShotChart(session: Session, settings: Settings) {
     val high = maxOf(shots.maxOf { it.velocityMps }, stats.mean + sd)
     val margin = maxOf((high - low) * 0.12, 0.1)
 
+    // Two kobolds hold the rope beside the chart, so leave them room.
+    val holder = measurer.measure("<(o o)>", artStyle(18.dp).copy(color = colours.tertiary))
+    val rope = measurer.measure("SD ${settings.velocity(sd).fixed(1)}", labelStyle.copy(color = colours.onSurface))
+    val crew = maxOf(holder.size.width, rope.size.width)
+
     Panel("shot by shot") {
         val summary = picked?.let {
             "Shot ${it.number}: ${settings.velocity(it.velocityMps).fixed(1)} ${settings.velocityUnit}, " +
                 "${energyJoules(it.velocityMps, session.bbMassGrams).fixed(2)} J"
-        } ?: "Dashes are the average, band is ±1 SD. Tap a block for its reading."
+        } ?: "Dashes are the average, the rope is ±1 SD. Tap a block for its reading."
         Note(summary)
         Canvas(
             Modifier
                 .fillMaxWidth()
                 .height(170.dp)
                 .semantics { contentDescription = "Chart of the last ${shots.size} counted shots, also listed below" }
-                .pointerInput(shots) {
+                .pointerInput(shots, crew) {
                     val left = 52.dp.toPx()
                     val inset = 8.dp.toPx()
                     detectTapGestures { tap ->
-                        val step = (size.width - left - 2 * inset) / (shots.size - 1).coerceAtLeast(1)
+                        val step = (size.width - crew - left - 3 * inset) / (shots.size - 1).coerceAtLeast(1)
                         val i = ((tap.x - left - inset) / step).roundToInt().coerceIn(shots.indices)
                         selected = shots[i].number.takeIf { it != selected }
                     }
@@ -143,18 +172,36 @@ private fun ShotChart(session: Session, settings: Settings) {
         ) {
             val left = 52.dp.toPx()
             val inset = 8.dp.toPx()
+            val right = size.width - crew - inset
             fun y(mps: Double) = (size.height * (1 - (mps - low + margin) / (high - low + 2 * margin))).toFloat()
-            fun x(i: Int) = left + inset + i * (size.width - left - 2 * inset) / (shots.size - 1).coerceAtLeast(1)
+            fun x(i: Int) = left + inset + i * (right - left - 2 * inset) / (shots.size - 1).coerceAtLeast(1)
 
             drawRect(
                 colours.onSurface.copy(alpha = 0.08f),
                 topLeft = Offset(left, y(stats.mean + sd)),
-                size = Size(size.width - left, y(stats.mean - sd) - y(stats.mean + sd)),
+                size = Size(right - left, y(stats.mean - sd) - y(stats.mean + sd)),
             )
             drawLine(
-                colours.outline, Offset(left, y(stats.mean)), Offset(size.width, y(stats.mean)), 1.dp.toPx(),
+                colours.outline, Offset(left, y(stats.mean)), Offset(right, y(stats.mean)), 1.dp.toPx(),
                 pathEffect = dashed(6.dp.toPx()),
             )
+
+            // The holders stand at one SD, but never so close that they hide the figure between them.
+            val centre = size.width - crew / 2f
+            val gap = holder.size.height / 2f + rope.size.height / 2f
+            val middle = y(stats.mean).coerceIn(gap + holder.size.height / 2f, size.height - gap - holder.size.height / 2f)
+            val reach = maxOf(y(stats.mean) - y(stats.mean + sd), gap)
+            val top = (middle - reach).coerceAtLeast(holder.size.height / 2f)
+            val bottom = (middle + reach).coerceAtMost(size.height - holder.size.height / 2f)
+            fun hang(from: Float, to: Float) = drawLine(
+                colours.outline, Offset(centre, from), Offset(centre, to), 2.dp.toPx(), pathEffect = dashed(2.dp.toPx()),
+            )
+            hang(top, middle - rope.size.height / 2f)
+            hang(middle + rope.size.height / 2f, bottom)
+            for (at in listOf(top, bottom)) {
+                drawText(holder, topLeft = Offset(centre - holder.size.width / 2f, at - holder.size.height / 2f))
+            }
+            drawText(rope, topLeft = Offset(centre - rope.size.width / 2f, middle - rope.size.height / 2f))
 
             // Label the average, then the extremes wherever they do not collide with it.
             val labelled = mutableListOf<Float>()
@@ -180,24 +227,44 @@ private fun ShotChart(session: Session, settings: Settings) {
 private fun DrawScope.block(colour: Color, side: Float, centre: Offset, style: DrawStyle = Fill) =
     drawRect(colour, centre - Offset(side / 2, side / 2), Size(side, side), style = style)
 
+/** Beyond this many distances, or with large text, columns no longer fit on a phone. */
+private const val MAX_COLUMNS = 5
+
 @Composable
 private fun TimeToTargetCard(session: Session, settings: Settings) {
     val stats = session.stats ?: return
     val last = session.counted.last()
-    val flight = Ballistics(session.bbMassGrams, settings.air, settings.dragFactor)
+    val flight = remember(session.bbMassGrams, settings.air, settings.dragFactor) {
+        Ballistics(session.bbMassGrams, settings.air, settings.dragFactor)
+    }
+    val distances = settings.distances
+    val metres = remember(distances, settings.imperial) { distances.map { settings.metres(it.toDouble()) } }
+    val lastTimes = remember(flight, metres, last.velocityMps) { metres.map { flight.at(it, last.velocityMps).timeS } }
+    val average = remember(flight, metres, stats.mean) { metres.map { flight.at(it, stats.mean) } }
 
     Panel("time to target") {
-        TableRow("Distance", "Last shot", "Average", "Arrives at", header = true)
-        settings.distances.forEach { distance ->
-            Dashes()
-            val metres = settings.metres(distance.toDouble())
-            val average = flight.at(metres, stats.mean)
-            TableRow(
-                "$distance ${settings.distanceUnit}",
-                "${flight.at(metres, last.velocityMps).timeS.fixed(2)} s",
-                "${average.timeS.fixed(2)} s",
-                "${settings.velocity(average.velocityMps).fixed(0)} ${settings.velocityUnit}",
-            )
+        val columns = distances.size <= MAX_COLUMNS && LocalDensity.current.fontScale <= 1.15f
+        if (columns) {
+            Alley(last, metres, flight)
+            TableRow(settings.distanceUnit, distances.map { "$it" }, header = true)
+            TableRow("Last", lastTimes.map { "${it.fixed(2)}s" })
+            TableRow("Avg", average.map { "${it.timeS.fixed(2)}s" })
+            TableRow(settings.velocityUnit, average.map { settings.velocity(it.velocityMps).fixed(0) })
+            Note("The bottom row is the speed on arrival. Tap the alley to see the shot again.")
+        } else {
+            Alley(last, metres.take(MAX_COLUMNS), flight)
+            TableRow("At", listOf("Last", "Avg", "Arrives"), header = true)
+            distances.forEachIndexed { i, distance ->
+                Dashes()
+                TableRow(
+                    "$distance ${settings.distanceUnit}",
+                    listOf(
+                        "${lastTimes[i].fixed(2)} s",
+                        "${average[i].timeS.fixed(2)} s",
+                        "${settings.velocity(average[i].velocityMps).fixed(0)} ${settings.velocityUnit}",
+                    ),
+                )
+            }
         }
         Note(
             "Estimated from drag on a 6 mm, ${session.bbMassGrams.fixed(2)} g BB. " +
@@ -207,14 +274,16 @@ private fun TimeToTargetCard(session: Session, settings: Settings) {
 }
 
 @Composable
-private fun TableRow(vararg cells: String, header: Boolean = false) = Row(Modifier.fillMaxWidth()) {
-    cells.forEachIndexed { i, cell ->
+private fun TableRow(label: String, cells: List<String>, header: Boolean = false) = Row(Modifier.fillMaxWidth()) {
+    val type = MaterialTheme.typography.bodyMedium
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Text(label, Modifier.weight(1f), color = muted, style = type)
+    cells.forEach {
         Text(
-            cell,
-            Modifier.weight(1f),
-            textAlign = if (i == 0) TextAlign.Start else TextAlign.End,
-            style = MaterialTheme.typography.run { if (header) labelMedium else bodyLarge },
-            color = MaterialTheme.colorScheme.run { if (header) onSurfaceVariant else onSurface },
+            it, Modifier.weight(1f),
+            textAlign = TextAlign.Center,
+            style = type,
+            color = if (header) muted else MaterialTheme.colorScheme.onSurface,
         )
     }
 }
@@ -231,5 +300,9 @@ private fun ShotRow(shot: Shot, bbMassGrams: Double, settings: Settings, toggle:
     Text("${shot.number}", Modifier.weight(0.5f), color = colours.onSurfaceVariant, style = style)
     Text("${settings.velocity(shot.velocityMps).fixed(1)} ${settings.velocityUnit}", Modifier.weight(1f), style = style)
     Text("${energyJoules(shot.velocityMps, bbMassGrams).fixed(2)} J", Modifier.weight(0.8f), style = style)
-    TermButton(if (shot.excluded) "Include" else "Exclude", toggle)
+    if (shot.excluded) {
+        TermButton("Cough up", toggle, description = "Include shot ${shot.number} again")
+    } else {
+        TermButton("Feed to Grub", toggle, description = "Exclude shot ${shot.number}")
+    }
 }

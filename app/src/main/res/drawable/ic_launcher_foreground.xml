@@ -1,8 +1,7 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- A BB leaving three speed lines behind it. -->
-    <path android:fillColor="#FFFFFF" android:pathData="M67,54m-12,0a12,12 0,1 1,24 0a12,12 0,1 1,-24 0" />
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round"
-        android:pathData="M36,44H50M29,54H46M36,64H50" />
+    <!-- A kobold's face, in blocks: horns, eyes, and two fangs. -->
+    <path android:fillColor="#7DF08F" android:pathData="M27,30h6v6h-6zM75,30h6v6h-6zM27,36h6v6h-6zM33,36h6v6h-6zM69,36h6v6h-6zM75,36h6v6h-6zM27,42h6v6h-6zM33,42h6v6h-6zM39,42h6v6h-6zM45,42h6v6h-6zM51,42h6v6h-6zM57,42h6v6h-6zM63,42h6v6h-6zM69,42h6v6h-6zM75,42h6v6h-6zM27,48h6v6h-6zM33,48h6v6h-6zM45,48h6v6h-6zM51,48h6v6h-6zM57,48h6v6h-6zM69,48h6v6h-6zM75,48h6v6h-6zM27,54h6v6h-6zM33,54h6v6h-6zM39,54h6v6h-6zM45,54h6v6h-6zM51,54h6v6h-6zM57,54h6v6h-6zM63,54h6v6h-6zM69,54h6v6h-6zM75,54h6v6h-6zM33,60h6v6h-6zM39,60h6v6h-6zM45,60h6v6h-6zM51,60h6v6h-6zM57,60h6v6h-6zM63,60h6v6h-6zM69,60h6v6h-6zM33,66h6v6h-6zM69,66h6v6h-6zM39,72h6v6h-6zM45,72h6v6h-6zM51,72h6v6h-6zM57,72h6v6h-6zM63,72h6v6h-6z" />
+    <path android:fillColor="#FFDDA6" android:pathData="M39,66h6v6h-6zM63,66h6v6h-6z" />
 </vector>

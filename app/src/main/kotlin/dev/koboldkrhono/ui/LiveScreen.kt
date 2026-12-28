@@ -14,15 +14,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,10 +26,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.wrapContentWidth
 import dev.koboldkrhono.ble.Connection
 import dev.koboldkrhono.core.energyJoules
 import dev.koboldkrhono.data.Session
@@ -48,17 +45,17 @@ fun LiveScreen(connection: Connection, session: Session?, settings: Settings, ac
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item(key = "prompt") { Prompt("krhono --live") }
+        item(key = "kobold") {
+            KoboldArt(koboldFor(connection, session), Modifier.fillMaxWidth().wrapContentWidth())
+        }
         item(key = "connection") { ConnectionBar(connection, actions) }
         item(key = "reading") { Reading(session, settings) }
         item(key = "controls") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val grams = session?.bbMassGrams ?: settings.bbMassGrams
-                OutlinedButton(onClick = { choosingWeight = true }, Modifier.weight(1f)) {
-                    Text("BB ${grams.fixed(2)} g")
-                }
-                OutlinedButton(actions.newSession, Modifier.weight(1f), enabled = session != null) {
-                    Text("New session")
-                }
+                TermButton("BB ${grams.fixed(2)} g", { choosingWeight = true }, Modifier.weight(1f))
+                TermButton("New session", actions.newSession, Modifier.weight(1f), enabled = session != null)
             }
         }
         if (session != null) analysis(session, settings, actions.toggleExcluded)
@@ -95,13 +92,13 @@ private fun ConnectionBar(connection: Connection, actions: Actions) = Column(
             detail?.let { Note(it) }
         }
         when (connection) {
-            is Connection.Off -> Button(actions.connect) { Text("Connect") }
-            is Connection.Connected -> TextButton(actions.disconnect) { Text("Disconnect") }
-            else -> TextButton(actions.disconnect) { Text("Cancel") }
+            is Connection.Off -> TermButton("Connect", actions.connect, loud = true)
+            is Connection.Connected -> TermButton("Disconnect", actions.disconnect)
+            else -> TermButton("Cancel", actions.disconnect)
         }
     }
     (connection as? Connection.Scanning)?.found?.forEach { device ->
-        Button({ actions.select(device.address) }, Modifier.fillMaxWidth()) { Text(device.name) }
+        TermButton(device.name, { actions.select(device.address) }, Modifier.fillMaxWidth(), loud = true)
     }
 }
 
@@ -111,12 +108,14 @@ private fun Reading(session: Session?, settings: Settings) = Column(
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
     val last = session?.shots?.lastOrNull()
+    // Already huge, so it ignores the system text size rather than running off the screen.
+    val size = with(LocalDensity.current) { 120.dp.toSp() }
     Row {
         Text(
             last?.let { settings.velocity(it.velocityMps).fixed(1) } ?: "–",
             Modifier.alignByBaseline(),
-            style = MaterialTheme.typography.displayLarge.tabular.copy(fontSize = 84.sp, lineHeight = 88.sp),
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.displayLarge.copy(fontSize = size, lineHeight = size),
+            color = MaterialTheme.colorScheme.primary,
         )
         Text(
             " ${settings.velocityUnit}",
@@ -126,9 +125,9 @@ private fun Reading(session: Session?, settings: Settings) = Column(
         )
     }
     Text(
-        if (last == null) "Fire a shot to start a session"
+        if (last == null) "Yip! Fire a shot to start a session"
         else "Shot ${last.number}  ·  ${energyJoules(last.velocityMps, session.bbMassGrams).fixed(2)} J",
-        style = MaterialTheme.typography.titleMedium.tabular,
+        style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
@@ -140,7 +139,7 @@ private val COMMON_WEIGHTS = listOf(0.20, 0.23, 0.25, 0.28, 0.30, 0.32, 0.36, 0.
 private fun WeightDialog(
     current: Double, hasShots: Boolean, onDismiss: () -> Unit, onPick: (Double, Boolean) -> Unit,
 ) = BasicAlertDialog(onDismiss) {
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    Surface(border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
         WeightForm(current, hasShots, onDismiss, onPick)
     }
 }
@@ -159,7 +158,7 @@ internal fun WeightForm(
     Text("BB weight", style = MaterialTheme.typography.headlineSmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         COMMON_WEIGHTS.forEach { weight ->
-            FilterChip(grams == weight, { text = weight.fixed(2) }, { Text(weight.fixed(2)) })
+            TermChoice(weight.fixed(2), grams == weight, { text = weight.fixed(2) })
         }
     }
     OutlinedTextField(
@@ -172,13 +171,11 @@ internal fun WeightForm(
     )
     if (hasShots) Note("Switched BBs? Start a new session. Picked the wrong weight? Correct this one.")
     FlowRow(Modifier.align(Alignment.End)) {
-        TextButton(onDismiss) { Text("Cancel") }
+        TermButton("Cancel", onDismiss)
         if (hasShots) {
-            TextButton({ grams?.let { onPick(it, true) } }, enabled = grams != null) { Text("Correct") }
+            TermButton("Correct", { grams?.let { onPick(it, true) } }, enabled = grams != null)
         }
-        TextButton({ grams?.let { onPick(it, false) } }, enabled = grams != null) {
-            Text(if (hasShots) "New session" else "Set")
-        }
+        TermButton(if (hasShots) "New session" else "Set", { grams?.let { onPick(it, false) } }, enabled = grams != null)
     }
 }
 

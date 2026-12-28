@@ -2,21 +2,15 @@ package dev.koboldkrhono.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,13 +20,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.DrawStyle
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -45,9 +41,6 @@ import dev.koboldkrhono.data.Shot
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Digits of equal width, so readings do not jitter as they change. */
-val TextStyle.tabular get() = copy(fontFeatureSettings = "tnum")
-
 fun Double.fixed(decimals: Int): String = String.format("%.${decimals}f", this)
 
 /** Statistics, chart, time to target and shot list: shared by the live and saved views. */
@@ -59,9 +52,10 @@ fun LazyListScope.analysis(session: Session, settings: Settings, toggleExcluded:
     }
     item(key = "shots-title") {
         Text(
-            "Shots",
+            "[ shots ]",
+            Modifier.padding(start = 16.dp, top = 8.dp),
             style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(top = 8.dp),
+            color = MaterialTheme.colorScheme.primary,
         )
     }
     items(session.shots.asReversed(), key = { it.number }) { shot ->
@@ -70,21 +64,10 @@ fun LazyListScope.analysis(session: Session, settings: Settings, toggleExcluded:
 }
 
 @Composable
-fun Panel(title: String, content: @Composable ColumnScope.() -> Unit) = Card(
-    Modifier.fillMaxWidth(),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        content()
-    }
-}
-
-@Composable
 private fun StatsCard(session: Session, settings: Settings) {
     val stats = session.stats ?: return
     fun v(mps: Double) = settings.velocity(mps).fixed(1)
-    Panel("Consistency (${settings.velocityUnit})") {
+    Panel("consistency (${settings.velocityUnit})") {
         Row(Modifier.fillMaxWidth()) {
             Stat("Sample SD", stats.sampleSd?.let(::v) ?: "–", emphasised = true)
             Stat("Average", v(stats.mean), emphasised = true)
@@ -110,8 +93,7 @@ private fun androidx.compose.foundation.layout.RowScope.Stat(
     Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text(
         value,
-        style = MaterialTheme.typography.run { if (emphasised) headlineMedium else titleMedium }.tabular,
-        fontWeight = FontWeight.SemiBold,
+        style = MaterialTheme.typography.run { if (emphasised) headlineMedium else titleMedium },
     )
 }
 
@@ -131,18 +113,18 @@ private fun ShotChart(session: Session, settings: Settings) {
 
     val colours = MaterialTheme.colorScheme
     val measurer = rememberTextMeasurer()
-    val labelStyle = MaterialTheme.typography.labelSmall.tabular.copy(color = colours.onSurfaceVariant)
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = colours.onSurfaceVariant)
 
     val sd = stats.sampleSd ?: 0.0
     val low = minOf(shots.minOf { it.velocityMps }, stats.mean - sd)
     val high = maxOf(shots.maxOf { it.velocityMps }, stats.mean + sd)
     val margin = maxOf((high - low) * 0.12, 0.1)
 
-    Panel("Shot by shot") {
+    Panel("shot by shot") {
         val summary = picked?.let {
             "Shot ${it.number}: ${settings.velocity(it.velocityMps).fixed(1)} ${settings.velocityUnit}, " +
                 "${energyJoules(it.velocityMps, session.bbMassGrams).fixed(2)} J"
-        } ?: "Line is the average, band is ±1 SD. Tap a dot for its reading."
+        } ?: "Dashes are the average, band is ±1 SD. Tap a block for its reading."
         Note(summary)
         Canvas(
             Modifier
@@ -150,7 +132,7 @@ private fun ShotChart(session: Session, settings: Settings) {
                 .height(170.dp)
                 .semantics { contentDescription = "Chart of the last ${shots.size} counted shots, also listed below" }
                 .pointerInput(shots) {
-                    val left = 44.dp.toPx()
+                    val left = 52.dp.toPx()
                     val inset = 8.dp.toPx()
                     detectTapGestures { tap ->
                         val step = (size.width - left - 2 * inset) / (shots.size - 1).coerceAtLeast(1)
@@ -159,7 +141,7 @@ private fun ShotChart(session: Session, settings: Settings) {
                     }
                 },
         ) {
-            val left = 44.dp.toPx()
+            val left = 52.dp.toPx()
             val inset = 8.dp.toPx()
             fun y(mps: Double) = (size.height * (1 - (mps - low + margin) / (high - low + 2 * margin))).toFloat()
             fun x(i: Int) = left + inset + i * (size.width - left - 2 * inset) / (shots.size - 1).coerceAtLeast(1)
@@ -171,6 +153,7 @@ private fun ShotChart(session: Session, settings: Settings) {
             )
             drawLine(
                 colours.outline, Offset(left, y(stats.mean)), Offset(size.width, y(stats.mean)), 1.dp.toPx(),
+                pathEffect = dashed(6.dp.toPx()),
             )
 
             // Label the average, then the extremes wherever they do not collide with it.
@@ -185,14 +168,17 @@ private fun ShotChart(session: Session, settings: Settings) {
 
             shots.forEachIndexed { i, shot ->
                 val centre = Offset(x(i), y(shot.velocityMps))
-                drawCircle(colours.surfaceContainerLow, 6.dp.toPx(), centre)
-                drawCircle(colours.primary, 4.dp.toPx(), centre)
-                if (shot == picked) drawCircle(colours.onSurface, 8.dp.toPx(), centre, style = Stroke(2.dp.toPx()))
+                block(colours.background, 12.dp.toPx(), centre)
+                block(colours.primary, 8.dp.toPx(), centre)
+                if (shot == picked) block(colours.onSurface, 18.dp.toPx(), centre, Stroke(2.dp.toPx()))
             }
         }
         if (session.counted.size > CHART_SHOTS) Note("Showing the last $CHART_SHOTS shots.")
     }
 }
+
+private fun DrawScope.block(colour: Color, side: Float, centre: Offset, style: DrawStyle = Fill) =
+    drawRect(colour, centre - Offset(side / 2, side / 2), Size(side, side), style = style)
 
 @Composable
 private fun TimeToTargetCard(session: Session, settings: Settings) {
@@ -200,10 +186,10 @@ private fun TimeToTargetCard(session: Session, settings: Settings) {
     val last = session.counted.last()
     val flight = Ballistics(session.bbMassGrams, settings.air, settings.dragFactor)
 
-    Panel("Time to target") {
+    Panel("time to target") {
         TableRow("Distance", "Last shot", "Average", "Arrives at", header = true)
         settings.distances.forEach { distance ->
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Dashes()
             val metres = settings.metres(distance.toDouble())
             val average = flight.at(metres, stats.mean)
             TableRow(
@@ -227,7 +213,7 @@ private fun TableRow(vararg cells: String, header: Boolean = false) = Row(Modifi
             cell,
             Modifier.weight(1f),
             textAlign = if (i == 0) TextAlign.Start else TextAlign.End,
-            style = MaterialTheme.typography.run { if (header) labelMedium else bodyLarge }.tabular,
+            style = MaterialTheme.typography.run { if (header) labelMedium else bodyLarge },
             color = MaterialTheme.colorScheme.run { if (header) onSurfaceVariant else onSurface },
         )
     }
@@ -238,12 +224,12 @@ private fun ShotRow(shot: Shot, bbMassGrams: Double, settings: Settings, toggle:
     Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
 ) {
     val colours = MaterialTheme.colorScheme
-    val style = MaterialTheme.typography.bodyLarge.tabular.copy(
+    val style = MaterialTheme.typography.bodyLarge.copy(
         color = if (shot.excluded) colours.onSurfaceVariant else colours.onSurface,
         textDecoration = if (shot.excluded) TextDecoration.LineThrough else null,
     )
     Text("${shot.number}", Modifier.weight(0.5f), color = colours.onSurfaceVariant, style = style)
     Text("${settings.velocity(shot.velocityMps).fixed(1)} ${settings.velocityUnit}", Modifier.weight(1f), style = style)
     Text("${energyJoules(shot.velocityMps, bbMassGrams).fixed(2)} J", Modifier.weight(0.8f), style = style)
-    TextButton(onClick = toggle) { Text(if (shot.excluded) "Include" else "Exclude") }
+    TermButton(if (shot.excluded) "Include" else "Exclude", toggle)
 }

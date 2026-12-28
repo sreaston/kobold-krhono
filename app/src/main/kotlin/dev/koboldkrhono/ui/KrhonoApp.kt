@@ -1,22 +1,25 @@
 package dev.koboldkrhono.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import dev.koboldkrhono.History
-import dev.koboldkrhono.R
 import dev.koboldkrhono.ble.Connection
 import dev.koboldkrhono.data.Session
 import dev.koboldkrhono.data.Settings
@@ -35,11 +38,7 @@ class Actions(
     val setSettings: (Settings) -> Unit = {},
 )
 
-private enum class Tab(val label: String, val icon: Int) {
-    Live("Live", R.drawable.ic_live),
-    Sessions("Sessions", R.drawable.ic_sessions),
-    Settings("Settings", R.drawable.ic_settings),
-}
+private enum class Tab { Live, Sessions, Settings }
 
 @Composable
 fun KrhonoApp(connection: Connection, history: History, settings: Settings, actions: Actions) {
@@ -53,22 +52,24 @@ fun KrhonoApp(connection: Connection, history: History, settings: Settings, acti
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
-                Tab.entries.forEach {
-                    NavigationBarItem(
-                        selected = tab == it,
-                        onClick = {
-                            if (tab == it) openSession = null
-                            tab = it
-                        },
-                        icon = { Icon(painterResource(it.icon), contentDescription = null) },
-                        label = { Text(it.label) },
-                    )
+            Column(Modifier.background(MaterialTheme.colorScheme.background).navigationBarsPadding()) {
+                Dashes()
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Tab.entries.forEach {
+                        TermChoice(
+                            it.name, tab == it,
+                            {
+                                if (tab == it) openSession = null
+                                tab = it
+                            },
+                            Modifier.weight(1f), Role.Tab,
+                        )
+                    }
                 }
             }
         },
     ) { padding ->
-        Box(Modifier.padding(padding)) {
+        Box(Modifier.fillMaxSize().scanLines().padding(padding)) {
             when (tab) {
                 Tab.Live -> LiveScreen(connection, history.current, settings, actions)
                 Tab.Sessions ->

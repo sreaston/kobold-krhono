@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +16,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.koboldkrhono.data.Settings
@@ -26,16 +26,25 @@ fun SettingsScreen(settings: Settings, save: (Settings) -> Unit) = Column(
     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
 ) {
-    Panel("Units") {
+    Prompt("nano tinkers.cfg")
+    KoboldArt(Kobold.Tinker, Modifier.align(Alignment.CenterHorizontally))
+    Panel("screen") {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(settings.imperial, { save(settings.copy(imperial = true)) }, { Text("fps, feet") })
-            FilterChip(!settings.imperial, { save(settings.copy(imperial = false)) }, { Text("m/s, metres") })
+            TermChoice("Cave", !settings.daylight, { save(settings.copy(daylight = false)) })
+            TermChoice("Daylight", settings.daylight, { save(settings.copy(daylight = true)) })
+        }
+        Note("Daylight is easier to read in the sun.")
+    }
+    Panel("units") {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TermChoice("fps, feet", settings.imperial, { save(settings.copy(imperial = true)) })
+            TermChoice("m/s, metres", !settings.imperial, { save(settings.copy(imperial = false)) })
         }
     }
 
     // Fields hold their own text while being typed in, so start them afresh when units change.
     key(settings.imperial) {
-        Panel("Time to target") {
+        Panel("time to target") {
             Field(
                 "Distances (${settings.distanceUnit}), separated by commas",
                 settings.distances.joinToString(", "),

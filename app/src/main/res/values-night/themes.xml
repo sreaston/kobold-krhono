@@ -1,6 +1,0 @@
-<resources>
-    <color name="window">#161412</color>
-    <style name="Theme.Krhono" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/window</item>
-    </style>
-</resources>

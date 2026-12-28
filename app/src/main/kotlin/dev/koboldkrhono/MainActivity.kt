@@ -2,11 +2,13 @@ package dev.koboldkrhono
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,7 +53,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         exportId = savedInstanceState?.getLong(EXPORT_ID)
-        enableEdgeToEdge()
         val actions = Actions(
             connect = { if (hasPermissions()) model.connect() else askPermissions.launch(permissions) },
             select = model::select,
@@ -75,7 +76,13 @@ class MainActivity : ComponentActivity() {
                 val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 if (connected) window.addFlags(flag) else window.clearFlags(flag)
             }
-            KrhonoTheme { KrhonoApp(connection, history, settings, actions) }
+            // Match the status bar's icons to the app's own colours, not the system's.
+            LaunchedEffect(settings.daylight) {
+                val clear = Color.TRANSPARENT
+                val bars = if (settings.daylight) SystemBarStyle.light(clear, clear) else SystemBarStyle.dark(clear)
+                enableEdgeToEdge(bars, bars)
+            }
+            KrhonoTheme(settings.daylight) { KrhonoApp(connection, history, settings, actions) }
         }
     }
 

@@ -9,6 +9,8 @@ import java.util.Locale
 
 data class Settings(
     val imperial: Boolean = true,
+    /** A light screen for use in the sun, in place of the dark one. */
+    val daylight: Boolean = false,
     val bbMassGrams: Double = 0.25,
     val temperatureC: Double = 15.0,
     val altitudeM: Double = 0.0,
@@ -37,6 +39,7 @@ class SettingsStore(context: Context) {
         val d = Settings(imperial = Locale.getDefault().country in setOf("US", "LR", "MM"))
         return Settings(
             imperial = prefs.getBoolean("imperial", d.imperial),
+            daylight = prefs.getBoolean("daylight", d.daylight),
             bbMassGrams = double("bb_g", d.bbMassGrams),
             temperatureC = double("temperature_c", d.temperatureC),
             altitudeM = double("altitude_m", d.altitudeM),
@@ -48,6 +51,7 @@ class SettingsStore(context: Context) {
 
     fun save(s: Settings) = prefs.edit {
         putBoolean("imperial", s.imperial)
+        putBoolean("daylight", s.daylight)
         putString("bb_g", s.bbMassGrams.toString())
         putString("temperature_c", s.temperatureC.toString())
         putString("altitude_m", s.altitudeM.toString())

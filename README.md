@@ -5,6 +5,17 @@ for the numbers the vendor app leaves out: sample standard deviation and time to
 
 Not affiliated with Acetech.
 
+Built, as far as anyone can tell, by kobolds, on a terminal, in a cave:
+
+```text
+ \\_____//    ^
+<(  o o  )>   |
+  \  "  /     |
+   \vVv/      |
+  /(===)\_____|
+   d   b\_/>  |
+```
+
 - Live velocity and energy for each shot
 - Sample SD (n − 1), average, extreme spread, low, high and energy for the session
 - Estimated time to target and arrival speed at distances you choose
@@ -46,3 +57,7 @@ Needs JDK 17 or newer and the Android SDK (platform 36).
 | `docs/PROTOCOL.md` | What the app relies on in the chronograph's protocol |
 
 App tests save pictures of the screens to `app/build/screens/`.
+
+## Credits
+
+The typeface is VT323 by Peter Hull, under the [SIL Open Font License](licenses/VT323-OFL.txt).
